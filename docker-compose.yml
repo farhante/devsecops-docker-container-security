@@ -1,0 +1,74 @@
+services:
+  database:
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+    image: devsecops-mariadb:10.11
+    container_name: database
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: ${MYSQL_DATABASE:-csvs23db}
+      MARIADB_USER: ${MYSQL_USER:-wwwclient23}
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    volumes:
+      - data_set:/var/lib/mysql
+    networks:
+      - my-net
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 512m
+    cpus: 0.50
+
+  webserver:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: devsecops-nginx-php:1.0
+    container_name: webserver
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: database
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-csvs23db}
+      MYSQL_USER: ${MYSQL_USER:-wwwclient23}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    user: "33:33"
+    ports:
+      - "8080:8080"
+    networks:
+      - my-net
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run:rw,noexec,nosuid,size=16m,mode=1777
+      - /var/log/nginx:rw,noexec,nosuid,size=16m,mode=1777
+      - /var/lib/php/sessions:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD-SHELL", "php -r '$$s=@fsockopen(\"127.0.0.1\",8080); exit($$s?0:1);'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 256m
+    cpus: 0.50
+
+networks:
+  my-net:
+    driver: bridge
+    internal: false
+
+volumes:
+  data_set:

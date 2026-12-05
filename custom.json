@@ -1,0 +1,10 @@
+{
+       "defaultAction": "SCMP_ACT_ALLOW",
+       "syscalls": [
+     {
+        "names": ["mkdir","rmdir","chown","chmod","kill"],
+        "action": "SCMP_ACT_ERRNO",
+        "args": []
+     }
+  ]
+}

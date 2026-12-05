@@ -1,0 +1,20 @@
+FROM php:8.3-fpm-bookworm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx \
+    && docker-php-ext-install mysqli mbstring \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /etc/nginx/sites-enabled/default
+
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY www.conf /usr/local/etc/php-fpm.d/www.conf
+COPY php.ini /usr/local/etc/php/conf.d/zz-security.ini
+COPY index.php action.php style.css /var/www/html/
+COPY entrypoint.sh /usr/local/bin/container-entrypoint
+
+RUN chmod 0755 /usr/local/bin/container-entrypoint \
+    && chown -R www-data:www-data /var/www/html
+
+WORKDIR /var/www/html
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/container-entrypoint"]
