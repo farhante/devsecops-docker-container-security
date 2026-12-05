@@ -28,6 +28,17 @@ jobs:
           MYSQL_PASSWORD: ci-only-app-password
         run: docker compose build
 
+      - name: Start services and run application smoke test
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+          MYSQL_PASSWORD: ci-only-app-password
+        run: |
+          docker compose up -d --wait --wait-timeout 120
+          docker compose ps
+          curl --fail --show-error --retry 10 --retry-delay 3 http://localhost:8080/
+          docker compose exec -T database healthcheck.sh --connect --innodb_initialized
+          docker compose down
+
       - name: Scan web application image and generate JSON report
         uses: aquasecurity/trivy-action@v0.36.0
         with:
