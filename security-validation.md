@@ -14,6 +14,9 @@ Record actual results and evidence after running the project in a Docker-enabled
 - [ ] `docker compose ps` shows both services healthy.
 - [ ] Application loads at `http://localhost:8080`.
 - [ ] A submitted suggestion appears in the table after redirect.
+- [ ] CI verifies a valid CSRF-protected POST returns 303 and the new row is displayed.
+- [ ] CI verifies an invalid CSRF token returns 403 and a GET to `action.php` returns 405.
+- [ ] The app DB user can SELECT and INSERT on `suggestion` but cannot UPDATE, DELETE, CREATE or GRANT.
 - [ ] On failure, inspect `docker compose ps -a` and `docker compose logs --no-color`.
 
 ## Trivy scanning
@@ -22,7 +25,8 @@ Record actual results and evidence after running the project in a Docker-enabled
 - [ ] Scan web image: `trivy image --severity HIGH,CRITICAL devsecops-nginx-php:1.0`.
 - [ ] Scan database image: `trivy image --severity HIGH,CRITICAL devsecops-mariadb:10.11`.
 - [ ] Review each HIGH/CRITICAL finding and record package, CVE, installed version, fixed version (if available), decision and evidence.
-- [ ] Confirm GitHub Actions completes after the folder reorganization.
+- [ ] Specifically track the 26 Go standard-library findings Trivy attributed to MariaDB's bundled `gosu` in the 2026-12-05 report; verify current upstream fixed image/package availability and rescan.
+- [ ] Confirm the latest GitHub Actions run completes after the database grant, schema, and end-to-end test changes.
 - [ ] Remember: the current workflow generates Trivy reports but does not fail solely for HIGH/CRITICAL findings.
 
 ## Network and container hardening
