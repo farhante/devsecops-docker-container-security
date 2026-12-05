@@ -1,4 +1,4 @@
-# DevSecOps Docker Container Security
+# DevSecOps-Driven Docker Container Security and Hardening
 
 A practical container-security lab based on a staff-suggestions application. Docker Compose builds and runs two separated services: a MariaDB database and an Nginx + PHP-FPM web application.
 
