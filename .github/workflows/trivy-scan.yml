@@ -53,7 +53,16 @@ jobs:
           trap cleanup EXIT
           docker compose up -d --wait --wait-timeout 120
           docker compose ps
-          curl --fail --show-error --retry 10 --retry-delay 3 http://localhost:8080/
+          cookie_jar="$(mktemp)"
+          page="$(mktemp)"
+          trap 'rm -f "$cookie_jar" "$page"' RETURN
+          curl --fail --show-error --retry 10 --retry-delay 3 -c "$cookie_jar" -b "$cookie_jar" http://localhost:8080/ -o "$page"
+          csrf_token="$(grep -oP 'name="csrf_token" value="\\K[^"]+' "$page" | head -n1)"
+          test -n "$csrf_token"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -b "$cookie_jar" -c "$cookie_jar" --data-urlencode "csrf_token=$csrf_token" --data-urlencode "fullname=CI Security Test" --data-urlencode "suggestion=CI end-to-end submission check" http://localhost:8080/action.php)" = "303"
+          curl --fail --show-error -b "$cookie_jar" http://localhost:8080/ | grep -Fq "CI end-to-end submission check"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST --data-urlencode "fullname=Invalid CSRF Test" http://localhost:8080/action.php)" = "403"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:8080/action.php)" = "405"
           docker compose exec -T database healthcheck.sh --connect --innodb_initialized
 
       - name: Scan web application image and generate JSON report
