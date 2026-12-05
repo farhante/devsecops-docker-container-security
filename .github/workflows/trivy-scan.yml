@@ -33,11 +33,28 @@ jobs:
           MYSQL_ROOT_PASSWORD: ci-only-root-password
           MYSQL_PASSWORD: ci-only-app-password
         run: |
+          set -Eeuo pipefail
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::group::Compose status after failure"
+              docker compose ps -a || true
+              echo "::endgroup::"
+              echo "::group::Container logs after failure"
+              docker compose logs --no-color || true
+              echo "::endgroup::"
+              echo "::group::Web container health details"
+              docker inspect webserver --format '{{json .State.Health}}' || true
+              echo "::endgroup::"
+            fi
+            docker compose down --remove-orphans || true
+            exit "$status"
+          }
+          trap cleanup EXIT
           docker compose up -d --wait --wait-timeout 120
           docker compose ps
           curl --fail --show-error --retry 10 --retry-delay 3 http://localhost:8080/
           docker compose exec -T database healthcheck.sh --connect --innodb_initialized
-          docker compose down
 
       - name: Scan web application image and generate JSON report
         uses: aquasecurity/trivy-action@v0.36.0
