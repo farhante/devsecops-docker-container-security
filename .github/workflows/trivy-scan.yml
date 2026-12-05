@@ -29,7 +29,7 @@ jobs:
         run: docker compose build
 
       - name: Scan web application image and generate JSON report
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: devsecops-nginx-php:1.0
           format: json
@@ -40,7 +40,7 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Scan MariaDB image and generate JSON report
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: devsecops-mariadb:10.11
           format: json
@@ -51,7 +51,7 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Scan repository for vulnerabilities, misconfigurations and secrets
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
