@@ -6,7 +6,7 @@ A practical container-security lab based on a staff-suggestions application. Doc
 
 - Harden Docker container runtime configurations.
 - Separate the web application and database into dedicated build contexts.
-- Keep database access on the internal Compose network, without publishing its port to the host.
+- Keep database access on the Compose network, without publishing its port to the host.
 - Scan source configuration and built container images with Trivy.
 - Validate security controls using repeatable tests.
 
@@ -32,6 +32,8 @@ devsecops-docker-container-security/
 │   ├── nginx.conf
 │   ├── php.ini
 │   └── www.conf
+├── docs/
+│   └── PROJECT-GUIDE.md
 ├── docker-compose.yml
 ├── custom.json
 ├── .env.example
@@ -40,6 +42,12 @@ devsecops-docker-container-security/
 ├── security-controls.md
 └── security-validation.md
 ```
+
+## Documentation
+
+- [Detailed project guide](docs/PROJECT-GUIDE.md) — architecture, data flow, security-control purpose, implementation locations and verification commands.
+- [Security controls and design notes](security-controls.md) — implementation details, caveats and scanning notes.
+- [Security validation checklist and report](security-validation.md) — runtime test procedures, expected results and evidence record.
 
 ## Architecture
 
@@ -294,7 +302,7 @@ To remove the database volume and all stored sample/submitted data, use `docker 
 
 ## Validation status
 
-The reorganized build contexts, images, and basic HTTP startup passed GitHub Actions. The expanded form-submission and least-privilege database checks were added afterwards; verify the newest [GitHub Actions run](https://github.com/farhante/devsecops-docker-container-security/actions) before claiming the complete end-to-end validation passed.
+The reorganized build contexts, images, and basic HTTP startup passed GitHub Actions. The expanded form-submission and least-privilege database checks were added afterwards; verify the newest [GitHub Actions run](https://github.com/farhante/devsecops-docker-container-security/actions) before claiming the complete end-to-end validation passed. The network-specific runtime checks and evidence record are documented in [security-validation.md](security-validation.md).
 
 ## References
 

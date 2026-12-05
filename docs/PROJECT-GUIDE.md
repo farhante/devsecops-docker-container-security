@@ -19,6 +19,120 @@ The goal is not merely to containerize an application. It is to reduce the attac
 
 The database port 3306 is not published to the host. The Compose network is a bridge network with `internal: false`; it is not an egress-isolated network.
 
+## Control 1 — Docker network isolation and database exposure
+
+### What the control is intended to achieve
+
+The web application and database run in separate containers and communicate over a dedicated user-defined Docker bridge network named `my-net`. The web service publishes port 8080 to the host so a browser can reach the application. The database service has no `ports` mapping, so MariaDB port 3306 is not published as a host port.
+
+This reduces direct database exposure from the host network. It does not make the database unreachable from the web container: the application requires that connection, and a compromised web container could still attempt to connect to MariaDB using available credentials.
+
+### Actual configuration reviewed
+
+The following is a shortened extract of the current `docker-compose.yml`; it illustrates the relevant settings and is not a replacement for the complete file:
+
+```yaml
+services:
+  database:
+    # ...
+    networks:
+      - my-net
+    # No "ports" mapping is configured for MariaDB.
+
+  webserver:
+    # ...
+    ports:
+      - "8080:8080"
+    networks:
+      - my-net
+    environment:
+      MYSQL_HOST: database
+
+networks:
+  my-net:
+    driver: bridge
+    internal: false
+```
+
+Configuration observations from the repository:
+
+| Setting | Current value | Meaning |
+|---|---|---|
+| Web host-to-container port mapping | `8080:8080` | Publishes the web application on host port 8080 and forwards it to container port 8080 |
+| Database published port | None | MariaDB port 3306 is not published to a host port by Compose |
+| Network name in Compose | `my-net` | Dedicated user-defined network (Compose may prefix the actual Docker network name with the project name) |
+| Network driver | `bridge` | Provides container connectivity on a Docker bridge network |
+| Internal network flag | `false` | The network is not configured as an internal, egress-isolated network |
+| Database hostname used by web | `database` | Compose service-name DNS allows the web container to resolve the database service |
+
+### How container-to-container communication works
+
+The PHP application reads `MYSQL_HOST=database` from its environment. Docker's embedded DNS resolves the Compose service name `database` to the database container's address on the shared network. PHP then connects to MariaDB on TCP port 3306.
+
+Do not use `localhost` as the database hostname from the web container: inside that container, `localhost` refers to the web container itself, not the separate MariaDB container.
+
+The traffic path is:
+
+```text
+Browser
+  |
+  | HTTP to host port 8080
+  v
+Docker host port mapping (8080 -> web container port 8080)
+  |
+  v
+webserver container (Nginx + PHP-FPM)
+  |
+  | Docker bridge network; DNS name "database"; TCP 3306
+  v
+database container (MariaDB 10.11)
+  |
+  v
+named volume: data_set
+```
+
+### Security benefit and limitation
+
+The database has no published host port, reducing direct access through the Docker host's published-port interface. Both services are attached to the same bridge network, so the web application can reach MariaDB. This is required functionality, not a network boundary between those two services.
+
+Because `internal: false` is configured, do not describe `my-net` as an egress-blocked or fully isolated network. Containers may have external connectivity depending on host routing and Docker configuration. A future hardening iteration could evaluate a separate internal backend network, but that design must preserve required DNS, update, monitoring and other operational dependencies.
+
+### Runtime validation commands
+
+Run these commands from the repository root after creating a local `.env` file and starting the stack:
+
+```bash
+# Validate Compose configuration and start services
+docker compose config -q
+docker compose up -d
+docker compose ps
+
+# Check whether Compose publishes the database port.
+# Expected: no host binding/output because database has no ports mapping.
+docker compose port database 3306
+
+# Display the Docker network(s) attached to the web container.
+docker inspect webserver --format '{{range $name, $value := .NetworkSettings.Networks}}{{$name}}{{" "}}{{end}}'
+
+# Display the Docker network(s) attached to the database container.
+docker inspect database --format '{{range $name, $value := .NetworkSettings.Networks}}{{$name}}{{" "}}{{end}}'
+
+# Verify service-name resolution from inside the web container.
+docker compose exec webserver php -r 'echo gethostbyname(getenv("MYSQL_HOST")), PHP_EOL;'
+
+# Verify actual application-to-database connectivity from the web container.
+docker compose exec webserver php -r '$c=new mysqli(getenv("MYSQL_HOST"),getenv("MYSQL_USER"),getenv("MYSQL_PASSWORD"),getenv("MYSQL_DATABASE")); echo $c->connect_error ?: "Database connection successful", PHP_EOL;'
+```
+
+Expected observations:
+- `docker compose ps` shows both services running; wait for health checks to become healthy.
+- `docker compose port database 3306` returns no published host binding.
+- Both containers show the same Compose-created network name (often prefixed with the project name).
+- The PHP DNS check returns an IP address rather than the literal hostname `database`.
+- The PHP database test prints `Database connection successful`.
+
+The PHP connectivity check validates the required web-to-database path; it does not prove that the database is inaccessible to every other possible network peer. Do not run these commands against a production system without authorization.
+
 ## Security controls: purpose, location and verification
 
 | Control | Why it exists | Where configured | Verification |
