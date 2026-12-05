@@ -1,8 +1,8 @@
 services:
   database:
     build:
-      context: .
-      dockerfile: Dockerfile.db
+      context: ./dbserver
+      dockerfile: Dockerfile
     image: devsecops-mariadb:10.11
     container_name: database
     restart: unless-stopped
@@ -36,8 +36,8 @@ services:
 
   webserver:
     build:
-      context: .
-      dockerfile: Dockerfile.web
+      context: ./webserver
+      dockerfile: Dockerfile
     image: devsecops-nginx-php:1.0
     container_name: webserver
     restart: unless-stopped
