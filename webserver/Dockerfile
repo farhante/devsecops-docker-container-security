@@ -7,7 +7,8 @@ RUN apt-get update \
     && docker-php-ext-install mysqli mbstring \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /etc/nginx/sites-enabled/default \
-    && chown -R www-data:www-data /var/www/html
+    && mkdir -p /var/cache/nginx /var/lib/nginx/body /var/lib/nginx/fastcgi /var/lib/nginx/proxy /var/lib/nginx/scgi /var/lib/nginx/uwsgi \
+    && chown -R www-data:www-data /var/www/html /var/cache/nginx /var/lib/nginx
 
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY www.conf /usr/local/etc/php-fpm.d/www.conf
