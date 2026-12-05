@@ -95,7 +95,7 @@ The workflow at `.github/workflows/trivy-scan.yml` runs on pushes and pull reque
 2. **Web image scan:** `devsecops-nginx-php:1.0`.
 3. **Database image scan:** `devsecops-mariadb:10.11`.
 
-The current Trivy steps use `exit-code: '0'`: they generate reports for review but do **not** fail the workflow solely because HIGH or CRITICAL findings exist. The container smoke test can fail the job. Review the reports and decide on a documented vulnerability gate before treating this as a blocking security pipeline.
+The current Trivy steps use `exit-code: '0'`: they generate reports for review but do **not** fail the workflow solely because HIGH or CRITICAL findings exist. The latest inspected report for the earlier image build contained 26 HIGH/CRITICAL Go standard-library findings attributed by Trivy to the `gosu` binary bundled in the MariaDB base image; the web image had no HIGH/CRITICAL findings in that report. Treat these as unresolved pending upstream package/image remediation and re-scan the latest commit. Do not describe the database image as vulnerability-free. The container smoke test can fail the job. Review the reports and decide on a documented vulnerability gate before treating this as a blocking security pipeline.
 
 ### Run Trivy locally
 
@@ -153,15 +153,15 @@ To remove the database volume and all stored sample/submitted data, use `docker 
 
 ## Known limitations and audit notes
 
-- The MariaDB application account is provisioned by the standard image initialization process with broad database-level privileges; least-privilege SELECT/INSERT-only access is not enforced.
+- The application account's least-privilege grants are applied only during first-time database initialization. Existing volumes created before this change must be migrated/recreated deliberately; do not delete production data to apply it.
 - `custom.json` uses an allow-by-default Seccomp policy and is not attached to the services. Do not enable it without workload testing and a stricter, justified profile.
-- The SQL schema has previously been identified as using `latin1`; verify the current schema and plan a tested migration to `utf8mb4` if required.
+- The fresh-install SQL schema now creates the suggestion table with `utf8mb4` / `utf8mb4_unicode_ci`. Existing volumes retain their previous schema until migrated.
 - Trivy reports findings but does not currently block the workflow on HIGH/CRITICAL results.
 - Image scanning detects known vulnerabilities; it does not replace runtime testing, penetration testing or manual configuration review.
 
 ## Validation status
 
-A folder reorganization changes build contexts and file paths. Treat the project as unvalidated until `docker compose config`, both image builds, the application smoke test and Trivy scans have completed successfully after this change. Review the latest [GitHub Actions runs](https://github.com/farhante/devsecops-docker-container-security/actions) and record actual outcomes in `security-validation.md`.
+The reorganized build contexts, images, and basic HTTP startup passed GitHub Actions. The expanded form-submission and least-privilege database checks were added afterwards; verify the newest [GitHub Actions run](https://github.com/farhante/devsecops-docker-container-security/actions) before claiming the complete end-to-end validation passed.
 
 ## References
 
