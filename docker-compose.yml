@@ -60,7 +60,8 @@ services:
       - ALL
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+      - /var/lib/nginx:rw,noexec,nosuid,size=16m,mode=1777
       - /run:rw,noexec,nosuid,size=16m,mode=1777
       - /var/log/nginx:rw,noexec,nosuid,size=16m,mode=1777
       - /var/lib/php/sessions:rw,noexec,nosuid,size=16m
