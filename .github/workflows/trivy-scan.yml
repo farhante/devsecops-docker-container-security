@@ -48,6 +48,8 @@ jobs:
               echo "::endgroup::"
             fi
             docker compose down --remove-orphans || true
+            [ -z "${cookie_jar:-}" ] || rm -f "$cookie_jar"
+            [ -z "${page:-}" ] || rm -f "$page"
             exit "$status"
           }
           trap cleanup EXIT
@@ -55,7 +57,6 @@ jobs:
           docker compose ps
           cookie_jar="$(mktemp)"
           page="$(mktemp)"
-          trap 'rm -f "$cookie_jar" "$page"' RETURN
           curl --fail --show-error --retry 10 --retry-delay 3 -c "$cookie_jar" -b "$cookie_jar" http://localhost:8080/ -o "$page"
           csrf_token="$(grep -oP 'name="csrf_token" value="\\K[^"]+' "$page" | head -n1)"
           test -n "$csrf_token"
